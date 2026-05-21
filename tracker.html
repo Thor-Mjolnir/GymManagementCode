@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainer Hour Tracking — IRONFORGE</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<script>
+// ── All data & logic inline (no module import needed for demo) ──────────────
+let demoTrainers = [
+  { id:"t1", name:"Marcus Riley",  spec:"Strength & Powerlifting", assignedClass:"Morning Strength", weeklyHours:20, totalHours:184, status:"active", email:"marcus@gym.com", phone:"0300-1234567" },
+  { id:"t2", name:"Sara Khan",     spec:"Yoga & Pilates",          assignedClass:"Evening Yoga",     weeklyHours:15, totalHours:136, status:"active", email:"sara@gym.com",   phone:"0311-7654321" },
+  { id:"t3", name:"James Okafor",  spec:"HIIT & Cardio",           assignedClass:"HIIT Blast",       weeklyHours:18, totalHours:210, status:"active", email:"james@gym.com",  phone:"0321-9876543" },
+];
+let demoLogs = [
+  { id:"l1", trainerId:"t1", trainerName:"Marcus Riley", hours:8, date:"2025-05-01", type:"regular",  note:"Morning session" },
+  { id:"l2", trainerId:"t2", trainerName:"Sara Khan",    hours:6, date:"2025-05-01", type:"regular",  note:"Yoga class x3" },
+  { id:"l3", trainerId:"t3", trainerName:"James Okafor", hours:9, date:"2025-05-02", type:"overtime", note:"Extra HIIT session" },
+  { id:"l4", trainerId:"t1", trainerName:"Marcus Riley", hours:4, date:"2025-05-03", type:"pt",       note:"1-on-1 PT session" },
+];
+
+window.TRACKER = {
+  DEMO_MODE: true,
+  getTrainers: async () => {
+    if (DEMO_MODE) return [...demoTrainers];
+    const snap = await getDocs(query(collection(db,"trainers"), orderBy("name")));
+    return snap.docs.map(d=>({id:d.id,...d.data()}));
+  },
+  addTrainer: async (data) => {
+    if (DEMO_MODE) {
+      const t = { id:"t-"+Date.now(), ...data, totalHours:0 };
+      demoTrainers.push(t); return t;
+    }
+    const ref = await addDoc(collection(db,"trainers"),{...data,totalHours:0,createdAt:serverTimestamp()});
+    return { id:ref.id, ...data, totalHours:0 };
+  },
+  deleteTrainer: async (id) => {
+    if (DEMO_MODE) { demoTrainers = demoTrainers.filter(t=>t.id!==id); return; }
+    await deleteDoc(doc(db,"trainers",id));
+  },
+  getLogs: async () => {
+    if (DEMO_MODE) return [...demoLogs].sort((a,b)=>b.date.localeCompare(a.date));
+    const snap = await getDocs(query(collection(db,"hourLogs"), orderBy("date","desc")));
+    return snap.docs.map(d=>({id:d.id,...d.data()}));
+  },
+  logHours: async (data) => {
+    if (DEMO_MODE) {
+      const log = { id:"l-"+Date.now(), ...data };
+      demoLogs.push(log);
+      const tr = demoTrainers.find(t=>t.id===data.trainerId);
+      if (tr) tr.totalHours = (tr.totalHours||0) + parseFloat(data.hours);
+      return log;
+    }
+    const ref = await addDoc(collection(db,"hourLogs"),{...data,createdAt:serverTimestamp()});
+    const tRef = doc(db,"trainers",data.trainerId);
+    const tSnap = await getDoc(tRef);
+    if (tSnap.exists()) await updateDoc(tRef,{totalHours:(tSnap.data().totalHours||0)+parseFloat(data.hours)});
+    return { id:ref.id, ...data };
+  },
+  deleteLog: async (id, trainerId, hours) => {
+    if (DEMO_MODE) {
+      demoLogs = demoLogs.filter(l=>l.id!==id);
+      const tr = demoTrainers.find(t=>t.id===trainerId);
+      if (tr) tr.totalHours = Math.max(0,(tr.totalHours||0) - parseFloat(hours));
+      return;
+    }
+    await deleteDoc(doc(db,"hourLogs",id));
+    const tRef = doc(db,"trainers",trainerId);
+    const tSnap = await getDoc(tRef);
+    if (tSnap.exists()) await updateDoc(tRef,{totalHours:Math.max(0,(tSnap.data().totalHours||0)-parseFloat(hours))});
+  }
+};
+
+// Fire immediately — no Firebase wait needed in demo mode
+window.dispatchEvent(new Event("tracker-ready"));
+</script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b0f;
+  --surface:#0f1318;
+  --surface2:#161b24;
+  --border:#1b2130;
+  --border2:#222a3a;
+  --text:#edf0f7;
+  --muted:#3d4a5c;
+  --muted2:#64748b;
+  --accent:#3b82f6;
+  --accent2:#60a5fa;
+  --gold:#f59e0b;
+  --green:#10b981;
+  --red:#ef4444;
+  --orange:#f97316;
+  --font-display:'Syne',sans-serif;
+  --font-body:'Instrument Sans',sans-serif;
+}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{
+  content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse at 70% 10%, rgba(59,130,246,.05) 0%, transparent 60%),
+    radial-gradient(ellipse at 20% 90%, rgba(16,185,129,.04) 0%, transparent 50%);
+  pointer-events:none;z-index:0;
+}
+
+/* ── Nav ── */
+nav{
+  position:sticky;top:0;z-index:100;
+  background:rgba(8,11,15,.92);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 40px;height:64px;
+}
+.nav-logo{font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--accent);letter-spacing:.06em}
+.nav-logo span{color:var(--text);font-weight:400}
+.nav-links{display:flex;gap:6px}
+.nav-link{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted2);text-decoration:none;transition:all .2s;cursor:pointer}
+.nav-link:hover{background:var(--surface2);color:var(--text)}
+.nav-link.active{background:var(--surface2);color:var(--text)}
+.nav-back{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted2);text-decoration:none;transition:color .2s;cursor:pointer}
+.nav-back:hover{color:var(--text)}
+
+/* ── Layout ── */
+.container{max-width:1200px;margin:0 auto;padding:40px 24px;position:relative;z-index:1}
+.two-col{display:grid;grid-template-columns:1fr 380px;gap:24px;align-items:start}
+@media(max-width:900px){.two-col{grid-template-columns:1fr}}
+
+/* ── Page header ── */
+.page-head{margin-bottom:40px}
+.page-head .label{font-size:11px;font-family:var(--font-display);letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;font-weight:600}
+.page-head h1{font-family:var(--font-display);font-size:clamp(36px,5vw,56px);font-weight:800;line-height:1}
+.page-head p{color:var(--muted2);font-size:15px;margin-top:10px}
+
+/* ── Stats bar ── */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px}
+@media(max-width:600px){.stats-bar{grid-template-columns:1fr 1fr}}
+.stat-box{
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:18px 20px;position:relative;overflow:hidden;
+}
+.stat-box::after{content:attr(data-icon);position:absolute;right:12px;top:12px;font-size:22px;opacity:.25}
+.stat-box .sv{font-family:var(--font-display);font-size:36px;font-weight:800;line-height:1}
+.stat-box .sl{font-size:11px;color:var(--muted2);text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-display);margin-top:6px}
+.stat-box .ss{font-size:12px;color:var(--green);margin-top:4px}
+
+/* ── Section card ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:24px}
+.card-head{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-head h2{font-family:var(--font-display);font-size:18px;font-weight:700;letter-spacing:.03em}
+.card-body{padding:24px}
+
+/* ── Form fields ── */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted2);font-family:var(--font-display)}
+.field input,.field select,.field textarea{
+  background:var(--surface2);border:1px solid var(--border2);color:var(--text);
+  padding:11px 14px;border-radius:9px;font-family:var(--font-body);font-size:14px;
+  outline:none;transition:border-color .2s,box-shadow .2s;
+}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.field input.err,.field select.err{border-color:var(--red)!important;box-shadow:0 0 0 3px rgba(239,68,68,.15)!important}
+.field input.ok{border-color:var(--green)!important}
+.field .err-msg{font-size:11px;color:var(--red);display:none}
+.field.show-err .err-msg{display:block}
+.field select option{background:var(--surface2)}
+.form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:500px){.form-row-2{grid-template-columns:1fr}}
+
+/* ── Buttons ── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 22px;border-radius:9px;border:none;cursor:pointer;
+  font-family:var(--font-display);font-size:13px;font-weight:700;letter-spacing:.07em;
+  text-transform:uppercase;transition:all .2s;
+}
+.btn-blue{background:var(--accent);color:#fff}
+.btn-blue:hover:not(:disabled){background:#2563eb;box-shadow:0 8px 24px rgba(59,130,246,.35)}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover:not(:disabled){background:#059669;box-shadow:0 8px 24px rgba(16,185,129,.3)}
+.btn-ghost{background:transparent;color:var(--muted2);border:1px solid var(--border2)}
+.btn-ghost:hover{color:var(--text);border-color:var(--muted2)}
+.btn-danger{background:transparent;color:var(--red);border:1px solid rgba(239,68,68,.3);padding:5px 12px;font-size:11px;border-radius:6px}
+.btn-danger:hover{background:rgba(239,68,68,.1)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-full{width:100%}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Trainer cards ── */
+.trainers-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.trainer-card{
+  background:var(--surface2);border:1px solid var(--border2);border-radius:12px;
+  padding:18px;transition:all .2s;position:relative;
+}
+.trainer-card:hover{border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.trainer-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.trainer-av{
+  width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-size:20px;font-weight:800;color:white;flex-shrink:0;
+}
+.trainer-name{font-family:var(--font-display);font-size:17px;font-weight:700}
+.trainer-spec{font-size:11px;color:var(--accent2);text-transform:uppercase;letter-spacing:.08em;font-family:var(--font-display);margin-top:2px}
+.hours-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.hours-box{background:var(--surface);border-radius:8px;padding:10px;text-align:center}
+.hours-val{font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--accent2)}
+.hours-lbl{font-size:10px;color:var(--muted2);text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-display);margin-top:2px}
+.trainer-class{font-size:12px;color:var(--muted2);margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.trainer-actions{display:flex;gap:8px;margin-top:12px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:5px}
+
+/* ── Log table ── */
+.log-table{width:100%;border-collapse:collapse}
+.log-table thead th{
+  text-align:left;padding:11px 14px;font-size:10px;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;color:var(--muted2);
+  border-bottom:1px solid var(--border);font-family:var(--font-display);
+}
+.log-table tbody td{padding:12px 14px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle}
+.log-table tbody tr:last-child td{border-bottom:none}
+.log-table tbody tr:hover td{background:var(--surface2)}
+.log-type{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 10px;
+  border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  font-family:var(--font-display);
+}
+.lt-regular{background:rgba(59,130,246,.12);color:var(--accent2)}
+.lt-overtime{background:rgba(249,115,22,.12);color:var(--orange)}
+.lt-pt{background:rgba(16,185,129,.12);color:var(--green)}
+.lt-training{background:rgba(245,158,11,.12);color:var(--gold)}
+.hours-chip{
+  font-family:var(--font-display);font-size:16px;font-weight:800;color:var(--accent2);
+}
+
+/* ── Week bar ── */
+.week-bar-wrap{margin-top:12px}
+.week-bar-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted2);margin-bottom:6px;font-family:var(--font-display)}
+.week-bar{height:6px;background:var(--border2);border-radius:3px;overflow:hidden}
+.week-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .6s ease}
+
+/* ── Empty ── */
+.empty{padding:40px;text-align:center;color:var(--muted2);font-size:14px}
+.empty .icon{font-size:36px;margin-bottom:10px}
+
+/* ── Toast ── */
+#toast{
+  position:fixed;bottom:28px;right:28px;z-index:999;
+  background:var(--surface);border:1px solid var(--border2);border-radius:12px;
+  padding:14px 20px;min-width:280px;font-size:14px;
+  box-shadow:0 16px 40px rgba(0,0,0,.5);display:none;
+  animation:toastIn .3s ease;
+}
+#toast.show{display:flex;align-items:center;gap:10px}
+#toast.success{border-left:3px solid var(--green)}
+#toast.error{border-left:3px solid var(--red)}
+@keyframes toastIn{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+
+
+
+.fade-in{animation:fi .4s ease both}
+@keyframes fi{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Confirm overlay ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.overlay.open{display:flex}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:32px;max-width:400px;width:100%;animation:fi .2s ease}
+.modal h3{font-family:var(--font-display);font-size:22px;margin-bottom:10px}
+.modal p{color:var(--muted2);font-size:14px;margin-bottom:24px}
+.modal-btns{display:flex;gap:10px}
+
+@media(max-width:768px){nav{padding:0 16px}.container{padding:24px 16px}}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- Confirm Modal -->
+<div class="overlay" id="confirm-overlay">
+  <div class="modal">
+    <h3 id="confirm-title">Confirm Action</h3>
+    <p id="confirm-msg">Are you sure?</p>
+    <div class="modal-btns">
+      <button class="btn btn-danger" style="padding:10px 20px;font-size:13px" id="confirm-yes">Confirm</button>
+      <button class="btn btn-ghost" onclick="closeConfirm()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<nav>
+  <div class="nav-logo">IRON<span>FORGE</span></div>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html">Home</a>
+    <a class="nav-link" href="profile.html">Profile</a>
+    <a class="nav-link" href="billing.html">Billing</a>
+    <a class="nav-link" href="classes.html">Classes</a>
+    <a class="nav-link active">Trainer Hours</a>
+  </div>
+  <a class="nav-back" href="index.html">← Dashboard</a>
+</nav>
+
+<div class="container" id="main-content">
+
+  <div class="page-head fade-in">
+    <div class="label">Sprint 4 — Trainer Management</div>
+    <h1>Trainer Hour<br>Tracking</h1>
+    <p>Assign trainers, log working hours, and monitor performance across all sessions.</p>
+  </div>
+
+  <!-- Stats bar -->
+  <div class="stats-bar fade-in" id="stats-bar">
+    <div class="stat-box" data-icon="🧑‍🏫"><div class="sv" id="st-trainers">0</div><div class="sl">Trainers</div></div>
+    <div class="stat-box" data-icon="⏱️"><div class="sv" id="st-total">0</div><div class="sl">Total Hours Logged</div></div>
+    <div class="stat-box" data-icon="📅"><div class="sv" id="st-logs">0</div><div class="sl">Log Entries</div></div>
+    <div class="stat-box" data-icon="⚡"><div class="sv" id="st-avg">0</div><div class="sl">Avg hrs / Trainer</div></div>
+  </div>
+
+  <div class="two-col">
+    <!-- LEFT column -->
+    <div>
+      <!-- Trainers grid -->
+      <div class="card fade-in">
+        <div class="card-head">
+          <h2>👥 Trainer Roster</h2>
+          <span id="trainer-count" style="font-size:12px;color:var(--muted2)">Loading…</span>
+        </div>
+        <div class="card-body">
+          <div class="trainers-grid" id="trainers-grid">
+            <div class="empty"><div class="icon">⏳</div><p>Loading…</p></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hour Logs -->
+      <div class="card fade-in">
+        <div class="card-head">
+          <h2>📋 Hour Log History</h2>
+          <span id="log-count" style="font-size:12px;color:var(--muted2)">—</span>
+        </div>
+        <div style="overflow-x:auto">
+          <div id="log-area"><div class="empty"><div class="icon">⏳</div><p>Loading logs…</p></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT sidebar -->
+    <div>
+      <!-- Add Trainer -->
+      <div class="card fade-in">
+        <div class="card-head"><h2>➕ Add Trainer</h2></div>
+        <div class="card-body">
+          <div class="field">
+            <label>Full Name *</label>
+            <input id="t-name" placeholder="e.g. Marcus Riley" oninput="clearErr(this)" onblur="vField(this,'name')">
+            <span class="err-msg">Enter full name (first & last)</span>
+          </div>
+          <div class="field">
+            <label>Email *</label>
+            <input id="t-email" type="email" placeholder="trainer@ironforge.com" oninput="clearErr(this)" onblur="vField(this,'email')">
+            <span class="err-msg">Enter a valid email</span>
+          </div>
+          <div class="field">
+            <label>Phone</label>
+            <input id="t-phone" placeholder="03XX-XXXXXXX" oninput="formatPhone(this)" onblur="vField(this,'phone')">
+            <span class="err-msg">Format: 03XX-XXXXXXX</span>
+          </div>
+          <div class="field">
+            <label>Specialization *</label>
+            <select id="t-spec">
+              <option value="">— Select —</option>
+              <option>Strength & Powerlifting</option>
+              <option>Yoga & Pilates</option>
+              <option>HIIT & Cardio</option>
+              <option>Boxing & MMA</option>
+              <option>Spin & Cycling</option>
+              <option>Nutrition Coaching</option>
+              <option>Zumba & Dance</option>
+              <option>General Fitness</option>
+            </select>
+            <span class="err-msg">Please select a specialization</span>
+          </div>
+          <div class="field">
+            <label>Assigned Class *</label>
+            <input id="t-class" placeholder="e.g. Morning Strength" oninput="clearErr(this)" onblur="vField(this,'required')">
+            <span class="err-msg">Class name is required</span>
+          </div>
+          <div class="field">
+            <label>Weekly Hours *</label>
+            <input id="t-weekly" type="number" min="1" max="60" placeholder="20" oninput="clearErr(this)" onblur="vField(this,'hours')">
+            <span class="err-msg">Enter hours between 1–60</span>
+          </div>
+          <button class="btn btn-blue btn-full" id="add-trainer-btn" onclick="handleAddTrainer()">Add Trainer</button>
+        </div>
+      </div>
+
+      <!-- Log Hours -->
+      <div class="card fade-in">
+        <div class="card-head"><h2>⏱️ Log Hours</h2></div>
+        <div class="card-body">
+          <div class="field">
+            <label>Trainer *</label>
+            <select id="log-trainer" onchange="clearErr(this)" onblur="vField(this,'select')">
+              <option value="">— Select Trainer —</option>
+            </select>
+            <span class="err-msg">Please select a trainer</span>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label>Hours *</label>
+              <input id="log-hours" type="number" min="0.5" max="24" step="0.5" placeholder="8" oninput="clearErr(this)" onblur="vField(this,'logHours')">
+              <span class="err-msg">Enter 0.5–24 hours</span>
+            </div>
+            <div class="field">
+              <label>Date *</label>
+              <input id="log-date" type="date" oninput="clearErr(this)">
+              <span class="err-msg">Date required</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Session Type</label>
+            <select id="log-type">
+              <option value="regular">Regular</option>
+              <option value="overtime">Overtime</option>
+              <option value="pt">Personal Training</option>
+              <option value="training">In-house Training</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Note</label>
+            <input id="log-note" placeholder="e.g. Saturday morning class">
+          </div>
+          <button class="btn btn-green btn-full" id="log-btn" onclick="handleLogHours()">Log Hours</button>
+
+          <!-- Weekly target visual -->
+          <div class="week-bar-wrap" id="week-bar-section" style="display:none">
+            <div class="week-bar-label">
+              <span id="wb-trainer">Select trainer</span>
+              <span id="wb-pct">0%</span>
+            </div>
+            <div class="week-bar"><div class="week-bar-fill" id="wb-fill" style="width:0%"></div></div>
+            <div style="font-size:11px;color:var(--muted2);margin-top:5px" id="wb-info">Weekly target</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let trainers = [];
+let logs = [];
+
+// ── Wait for Firebase ────────────────────────────────────────────────────────
+let _pageInited = false;
+async function initPage() {
+  if (_pageInited) return;
+  _pageInited = true;
+  const T = window.TRACKER;
+  if (!T) return;
+  [trainers, logs] = await Promise.all([T.getTrainers(), T.getLogs()]);
+  renderAll();
+  document.getElementById('page-loader').style.display = 'none';
+  document.getElementById('main-content').style.display = 'block';
+  document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+}
+
+// Call as soon as DOM is ready — TRACKER is synchronous now
+document.addEventListener('DOMContentLoaded', initPage);
+
+function renderAll() {
+  renderStats();
+  renderTrainers();
+  renderLogs();
+  renderTrainerSelect();
+}
+
+function renderStats() {
+  document.getElementById('st-trainers').textContent = trainers.length;
+  const total = trainers.reduce((s,t)=>s+(t.totalHours||0),0);
+  document.getElementById('st-total').textContent = total;
+  document.getElementById('st-logs').textContent = logs.length;
+  document.getElementById('st-avg').textContent = trainers.length ? Math.round(total/trainers.length) : 0;
+}
+
+function renderTrainers() {
+  const grid = document.getElementById('trainers-grid');
+  document.getElementById('trainer-count').textContent = trainers.length + ' trainer(s)';
+  if (!trainers.length) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="icon">👤</div><p>No trainers yet. Add one →</p></div>';
+    return;
+  }
+  grid.innerHTML = trainers.map(t => {
+    const weekPct = t.weeklyHours ? Math.min(100,Math.round((t.totalHours||0)%t.weeklyHours/t.weeklyHours*100)) : 0;
+    return `<div class="trainer-card">
+      <div class="trainer-top">
+        <div class="trainer-av">${t.name[0].toUpperCase()}</div>
+        <div>
+          <div class="trainer-name">${t.name}</div>
+          <div class="trainer-spec">${t.spec||t.specialization||'General'}</div>
+        </div>
+      </div>
+      <div class="trainer-class">
+        <span class="status-dot"></span>
+        ${t.assignedClass||'Unassigned'}
+      </div>
+      ${t.email ? `<div style="font-size:11px;color:var(--muted2);margin-top:6px">✉ ${t.email}</div>` : ''}
+      <div class="hours-pair">
+        <div class="hours-box"><div class="hours-val">${t.weeklyHours||0}</div><div class="hours-lbl">Weekly</div></div>
+        <div class="hours-box"><div class="hours-val">${t.totalHours||0}</div><div class="hours-lbl">Total</div></div>
+      </div>
+      <div class="trainer-actions">
+        <button class="btn btn-danger" onclick="confirmDelete('trainer','${t.id}','${t.name}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderLogs() {
+  const area = document.getElementById('log-area');
+  document.getElementById('log-count').textContent = logs.length + ' entries';
+  if (!logs.length) {
+    area.innerHTML = '<div class="empty"><div class="icon">📭</div><p>No hours logged yet.</p></div>';
+    return;
+  }
+  area.innerHTML = `<table class="log-table">
+    <thead><tr><th>Trainer</th><th>Hours</th><th>Type</th><th>Date</th><th>Note</th><th></th></tr></thead>
+    <tbody>
+    ${logs.map(l=>{
+      const typeMap = {regular:'lt-regular',overtime:'lt-overtime',pt:'lt-pt',training:'lt-training'};
+      const cls = typeMap[l.type||'regular'] || 'lt-regular';
+      return `<tr>
+        <td><strong>${l.trainerName||'—'}</strong></td>
+        <td><span class="hours-chip">${l.hours}h</span></td>
+        <td><span class="log-type ${cls}">${l.type||'regular'}</span></td>
+        <td style="color:var(--muted2);font-size:12px">${fmtDate(l.date)}</td>
+        <td style="color:var(--muted2);font-size:12px">${l.note||'—'}</td>
+        <td><button class="btn btn-danger" onclick="confirmDelete('log','${l.id}','${l.trainerName}',${l.hours},'${l.trainerId}')">✕</button></td>
+      </tr>`;
+    }).join('')}
+    </tbody>
+  </table>`;
+}
+
+function renderTrainerSelect() {
+  const sel = document.getElementById('log-trainer');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Select Trainer —</option>' +
+    trainers.map(t=>`<option value="${t.id}" data-name="${t.name}" data-weekly="${t.weeklyHours||0}" data-total="${t.totalHours||0}">${t.name}</option>`).join('');
+  if (cur) sel.value = cur;
+}
+
+// ── Week bar on trainer select ────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('log-trainer').addEventListener('change', function() {
+    const opt = this.options[this.selectedIndex];
+    const weekly = parseFloat(opt.dataset.weekly||0);
+    const total = parseFloat(opt.dataset.total||0);
+    const section = document.getElementById('week-bar-section');
+    if (!this.value || !weekly) { section.style.display='none'; return; }
+    const thisWeekHours = total % weekly || total;
+    const pct = Math.min(100, Math.round(thisWeekHours/weekly*100));
+    section.style.display = 'block';
+    document.getElementById('wb-trainer').textContent = opt.dataset.name;
+    document.getElementById('wb-pct').textContent = pct+'%';
+    document.getElementById('wb-fill').style.width = pct+'%';
+    document.getElementById('wb-info').textContent = `${thisWeekHours}h of ${weekly}h weekly target`;
+  });
+});
+
+// ── Add Trainer ──────────────────────────────────────────────────────────────
+async function handleAddTrainer() {
+  const name  = g('t-name'), email = g('t-email'), phone = g('t-phone');
+  const spec  = g('t-spec'), cls   = g('t-class'), weekly= g('t-weekly');
+
+  let valid = true;
+  if (!vField(document.getElementById('t-name'),'name'))   valid=false;
+  if (!vField(document.getElementById('t-email'),'email'))  valid=false;
+  if (!vField(document.getElementById('t-spec'),'select'))  valid=false;
+  if (!vField(document.getElementById('t-class'),'required'))valid=false;
+  if (!vField(document.getElementById('t-weekly'),'hours')) valid=false;
+  if (!valid) return toast('Please fix the highlighted errors','error');
+
+  const btn = document.getElementById('add-trainer-btn');
+  btn.disabled=true; btn.innerHTML='<div class="spinner"></div> Adding…';
+  try {
+    const t = await window.TRACKER.addTrainer({
+      name, email, phone: phone||'', specialization:spec, spec,
+      assignedClass:cls, weeklyHours:parseFloat(weekly), status:'active'
+    });
+    trainers.push(t);
+    renderAll();
+    ['t-name','t-email','t-phone','t-class','t-weekly'].forEach(clearById);
+    document.getElementById('t-spec').value='';
+    toast(name + ' added to roster!','success');
+  } catch(e) { toast('Error adding trainer','error'); }
+  finally { btn.disabled=false; btn.innerHTML='Add Trainer'; }
+}
+
+// ── Log Hours ─────────────────────────────────────────────────────────────────
+async function handleLogHours() {
+  let valid = true;
+  if (!vField(document.getElementById('log-trainer'),'select')) valid=false;
+  if (!vField(document.getElementById('log-hours'),'logHours')) valid=false;
+  if (!document.getElementById('log-date').value) {
+    document.getElementById('log-date').classList.add('err'); valid=false;
+  }
+  if (!valid) return toast('Fill all required fields','error');
+
+  const trainerId = g('log-trainer');
+  const trainer = trainers.find(t=>t.id===trainerId);
+  const hours = parseFloat(g('log-hours'));
+  const date = g('log-date');
+  const type = g('log-type');
+  const note = g('log-note');
+
+  const btn = document.getElementById('log-btn');
+  btn.disabled=true; btn.innerHTML='<div class="spinner"></div> Logging…';
+  try {
+    const log = await window.TRACKER.logHours({
+      trainerId, trainerName:trainer.name, hours, date, type, note
+    });
+    logs.unshift(log);
+    const tr = trainers.find(t=>t.id===trainerId);
+    if (tr) tr.totalHours = (tr.totalHours||0)+hours;
+    renderAll();
+    ['log-hours','log-note'].forEach(clearById);
+    document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('log-trainer').value = '';
+    document.getElementById('week-bar-section').style.display='none';
+    toast(`${hours}h logged for ${trainer.name}!`,'success');
+  } catch(e) { toast('Error logging hours','error'); }
+  finally { btn.disabled=false; btn.innerHTML='Log Hours'; }
+}
+
+// ── Delete confirm ────────────────────────────────────────────────────────────
+let pendingDelete = null;
+function confirmDelete(type, id, name, hours, trainerId) {
+  pendingDelete = { type, id, name, hours, trainerId };
+  document.getElementById('confirm-title').textContent = type==='trainer' ? 'Remove Trainer' : 'Delete Log Entry';
+  document.getElementById('confirm-msg').textContent = type==='trainer'
+    ? `Remove ${name} from the roster? This cannot be undone.`
+    : `Delete ${hours}h log entry for ${name}?`;
+  document.getElementById('confirm-yes').onclick = doDelete;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+function closeConfirm() { document.getElementById('confirm-overlay').classList.remove('open'); }
+async function doDelete() {
+  closeConfirm();
+  const { type, id, name, hours, trainerId } = pendingDelete;
+  try {
+    if (type==='trainer') {
+      await window.TRACKER.deleteTrainer(id);
+      trainers = trainers.filter(t=>t.id!==id);
+      toast(name+' removed','success');
+    } else {
+      await window.TRACKER.deleteLog(id, trainerId, hours);
+      logs = logs.filter(l=>l.id!==id);
+      const tr = trainers.find(t=>t.id===trainerId);
+      if (tr) tr.totalHours = Math.max(0,(tr.totalHours||0)-parseFloat(hours));
+      toast('Log entry deleted','success');
+    }
+    renderAll();
+  } catch(e) { toast('Error deleting','error'); }
+}
+
+// ── Validation ────────────────────────────────────────────────────────────────
+function vField(el, type) {
+  const parent = el.closest('.field');
+  const v = el.value.trim();
+  let ok = true;
+  if (type==='name')     ok = v.split(' ').filter(Boolean).length >= 2;
+  if (type==='email')    ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  if (type==='phone')    ok = !v || /^03\d{2}-\d{7}$/.test(v);
+  if (type==='select')   ok = !!v;
+  if (type==='required') ok = v.length > 0;
+  if (type==='hours')    ok = parseFloat(v) >= 1 && parseFloat(v) <= 60;
+  if (type==='logHours') ok = parseFloat(v) >= 0.5 && parseFloat(v) <= 24;
+  parent.classList.toggle('show-err', !ok);
+  if (ok) el.classList.add('ok'); else el.classList.remove('ok');
+  return ok;
+}
+function clearErr(el) {
+  el.closest('.field').classList.remove('show-err');
+  el.classList.remove('err');
+}
+function formatPhone(el) {
+  let v = el.value.replace(/\D/g,'').substring(0,11);
+  if (v.length > 4) v = v.substring(0,4)+'-'+v.substring(4);
+  el.value = v;
+}
+function g(id) { return document.getElementById(id)?.value?.trim(); }
+function clearById(id) { const el=document.getElementById(id); if(el) el.value=''; }
+function fmtDate(d) { if(!d)return'—'; try{return new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}catch{return d} }
+
+function toast(msg, type='success') {
+  const el=document.getElementById('toast');
+  el.className='show '+type;
+  el.innerHTML=`<span>${type==='success'?'✓':'⚠'}</span> ${msg}`;
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>el.classList.remove('show'),3500);
+}
+</script>
+</body>
+</html>

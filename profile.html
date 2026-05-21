@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Member Profile — IRONFORGE</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<script>
+// ── Demo Member Database (Sprint 1) ──────────────────────────────────────────
+let currentMember = {
+  name: "Alex Johnson",
+  email: "alex@example.com",
+  phone: "0300-1234567",
+  experience: "beginner",
+  goal: "weightloss",
+  joinDate: "2024-09-15"
+};
+
+// Recommended Workout Plans based on UAT and custom configurations
+const WORKOUT_PLANS = {
+  "beginner_weightloss": {
+    title: "Cardio & Basic Strength Routine",
+    badge: "Active Plan: Beginner • Fat Loss",
+    desc: "A low-impact, fat-burning routine designed to build basic strength, stability, and cardiovascular endurance.",
+    intensity: "Low to Moderate",
+    duration: "45 Mins",
+    exercises: [
+      { name: "Treadmill Interval Walk", detail: "20 Mins · Alternating 2 min fast walk / 1 min recovery incline" },
+      { name: "Bodyweight Squats", detail: "3 Sets x 12 Reps · Focus on depth and form" },
+      { name: "Dumbbell Chest Press (Light)", detail: "3 Sets x 10 Reps · Slow concentric tempo" },
+      { name: "Incline Dumbbell Row", detail: "3 Sets x 12 Reps · Squeeze shoulder blades at top" },
+      { name: "Plank Hold", detail: "3 Sets x 30 Secs · Keep hips level and core active" }
+    ],
+    tips: "Focus on steady pacing and building core activation. Hydrate well before and during your session."
+  },
+  "intermediate_musclebuilding": {
+    title: "Hypertrophy & Weightlifting Split",
+    badge: "Active Plan: Intermediate • Muscle Gain",
+    desc: "A moderate to high-intensity weightlifting routine optimized for muscular hypertrophy, lifting mechanics, and progressive overload.",
+    intensity: "Moderate to High",
+    duration: "65 Mins",
+    exercises: [
+      { name: "Barbell Bench Press", detail: "4 Sets x 8 Reps · Aim for 75% 1RM strength load" },
+      { name: "Romanian Deadlifts (Barbell)", detail: "4 Sets x 10 Reps · Slow eccentric control down" },
+      { name: "Overhead Shoulder Press", detail: "3 Sets x 8 Reps · Fully lock out at apex" },
+      { name: "Weighted Pull-ups (or Pulldowns)", detail: "3 Sets x 10 Reps · Add weight if bodyweight is comfortable" },
+      { name: "Incline Dumbbell Bicep Curls", detail: "3 Sets x 12 Reps · Full range of motion" },
+      { name: "Cable Face Pulls", detail: "3 Sets x 15 Reps · Promotes shoulder health and posture" }
+    ],
+    tips: "Aim for progressive overload. Increase working weight gradually once you can hit all targeted repetitions with clean form."
+  },
+  "advanced_musclebuilding": {
+    title: "Advanced Heavy Strength & Power Split",
+    badge: "Active Plan: Advanced • Strength & Mass",
+    desc: "High-intensity athletic split prioritizing heavy compound lifts, low rep ranges, and muscular power output.",
+    intensity: "Very High",
+    duration: "75 Mins",
+    exercises: [
+      { name: "Heavy Barbell Squats", detail: "5 Sets x 5 Reps · 80-85% 1RM" },
+      { name: "Conventional Deadlifts", detail: "4 Sets x 4 Reps · Explode on push, tight brace" },
+      { name: "Weighted Chest Dips", detail: "4 Sets x 8 Reps · Add plate weight on belt" },
+      { name: "Barbell Pendlay Rows", detail: "4 Sets x 8 Reps · Pull from dead-stop on floor" },
+      { name: "Dumbbell lateral Raises", detail: "3 Sets x 15 Reps · Focus on slow side-delts contraction" }
+    ],
+    tips: "Ensure a extensive dynamic warm-up. Rest 2–3 minutes between these heavy strength sets to recruit maximal motor units."
+  },
+  // Default fallback plans
+  "default": {
+    title: "General Fitness & Conditioning Plan",
+    badge: "Active Plan: General Conditioning",
+    desc: "A well-rounded full body routine focusing on general muscular health, functional movements, and core strength.",
+    intensity: "Moderate",
+    duration: "50 Mins",
+    exercises: [
+      { name: "Elliptical Warm-up", detail: "10 Mins · Steady moderate intensity" },
+      { name: "Goblet Squats", detail: "3 Sets x 12 Reps · Using light dumbbell/kettlebell" },
+      { name: "Push-ups (or Incline Push-ups)", detail: "3 Sets x 10 Reps · Consistent chest-to-ground depth" },
+      { name: "Seated Cable Row", detail: "3 Sets x 12 Reps · Moderate weight control" },
+      { name: "Russian Twists", detail: "3 Sets x 20 Reps · Maintain solid core stability" }
+    ],
+    tips: "Focus on consistency and range of motion. Perfect for maintaining active conditioning throughout the week."
+  }
+};
+</script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0c10;
+  --surface:#111318;
+  --surface2:#181b22;
+  --border:#1e2330;
+  --border2:#252d3d;
+  --text:#f0f2f7;
+  --muted:#4a5568;
+  --muted2:#6b7280;
+  --accent:#ef4444; /* Sprint 1 red */
+  --accent-rgb:239,68,68;
+  --gold:#f59e0b;
+  --green:#10b981;
+  --blue:#3b82f6;
+  --font-display:'Syne',sans-serif;
+  --font-body:'Instrument Sans',sans-serif;
+}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* Radial glows */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:radial-gradient(circle at 15% 15%, rgba(239,68,68,.06) 0%, transparent 50%),
+    radial-gradient(circle at 85% 85%, rgba(59,130,246,.04) 0%, transparent 50%);
+  pointer-events:none;z-index:0;
+}
+
+/* ── Top Nav ── */
+nav{
+  position:sticky;top:0;z-index:100;
+  background:rgba(10,12,16,.92);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 40px;height:64px;
+}
+.nav-logo{font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--accent);letter-spacing:.06em}
+.nav-logo span{color:var(--text);font-weight:400}
+.nav-links{display:flex;gap:6px}
+.nav-link{
+  padding:8px 16px;border-radius:8px;font-size:13px;font-weight:500;
+  color:var(--muted2);text-decoration:none;transition:all .2s;cursor:pointer;
+}
+.nav-link:hover{background:var(--surface2);color:var(--text)}
+.nav-link.active{background:var(--surface2);color:var(--text)}
+.nav-back{
+  display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted2);
+  text-decoration:none;transition:color .2s;cursor:pointer;
+}
+.nav-back:hover{color:var(--text)}
+
+/* ── Container ── */
+.container{max-width:1100px;margin:0 auto;padding:40px 24px;position:relative;z-index:1}
+
+/* ── Page Header ── */
+.page-head{margin-bottom:36px}
+.page-head .label{
+  font-size:11px;font-family:var(--font-display);letter-spacing:.2em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:10px;font-weight:600;
+}
+.page-head h1{font-family:var(--font-display);font-size:clamp(36px,5vw,56px);font-weight:800;line-height:1;letter-spacing:-.01em}
+.page-head p{color:var(--muted2);font-size:15px;margin-top:10px;max-width:500px}
+
+/* ── Authenticated Columns ── */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+@media(max-width:850px){.two-col{grid-template-columns:1fr}}
+
+/* ── Card/Section Style ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:24px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.card-head{
+  padding:20px 28px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.card-head h2{font-family:var(--font-display);font-size:18px;font-weight:700;letter-spacing:.02em}
+.card-body{padding:28px}
+
+/* ── Forms ── */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.field label{
+  font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted2);font-family:var(--font-display);
+}
+.field input,.field select{
+  background:var(--surface2);border:1px solid var(--border2);color:var(--text);
+  padding:12px 16px;border-radius:10px;font-family:var(--font-body);font-size:14px;
+  outline:none;transition:border-color .2s,box-shadow .2s;
+}
+.field input:focus,.field select:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px rgba(239,68,68,.12);
+}
+.field input.err,.field select.err{border-color:var(--accent)!important;box-shadow:0 0 0 3px rgba(239,68,68,.25)!important}
+.field input.ok{border-color:var(--green)!important}
+.field .err-msg{font-size:11px;color:var(--accent);margin-top:2px;display:none}
+.field.has-error .err-msg{display:block}
+.field select option{background:var(--surface2)}
+
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:500px){.form-row{grid-template-columns:1fr}}
+
+/* ── Buttons ── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:13px 26px;border-radius:10px;border:none;cursor:pointer;
+  font-family:var(--font-display);font-size:14px;font-weight:700;letter-spacing:.06em;
+  text-transform:uppercase;transition:all .2s;
+}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover:not(:disabled){background:#dc2626;box-shadow:0 8px 24px rgba(239,68,68,.3)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-ghost{background:transparent;color:var(--muted2);border:1px solid var(--border2)}
+.btn-ghost:hover{border-color:var(--muted2);color:var(--text)}
+.btn-full{width:100%}
+.spinner{width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Authentication Portal UI ── */
+.auth-wrapper{max-width:460px;margin:60px auto 0;position:relative;z-index:1}
+.auth-tabs{display:flex;background:var(--surface2);border-radius:10px;padding:4px;margin-bottom:24px;border:1px solid var(--border)}
+.auth-tab{
+  flex:1;text-align:center;padding:10px 0;font-size:13px;font-family:var(--font-display);
+  font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted2);
+  cursor:pointer;border-radius:7px;transition:all .2s;
+}
+.auth-tab.active{background:var(--surface);color:var(--text);box-shadow:0 4px 12px rgba(0,0,0,.25)}
+
+/* ── Profile Header/Card ── */
+.profile-card{
+  border:1px solid var(--border2);border-radius:12px;padding:24px;
+  display:flex;align-items:center;gap:18px;background:var(--surface2);margin-bottom:20px;
+}
+.profile-av{
+  width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg, var(--accent), var(--gold));
+  display:flex;align-items:center;justify-content:center;font-size:26px;color:white;font-weight:800;flex-shrink:0;
+  box-shadow:0 4px 15px rgba(239,68,68,.2);
+}
+.profile-details h3{font-family:var(--font-display);font-size:20px;font-weight:700}
+.profile-details p{font-size:13px;color:var(--muted2);margin-top:2px}
+
+/* ── Workout Card UI ── */
+.workout-box{background:linear-gradient(135deg, rgba(239,68,68,.06) 0%, var(--surface) 100%);border:1px solid var(--border2)}
+.workout-badge{
+  display:inline-block;padding:5px 12px;border-radius:20px;font-size:10px;
+  font-family:var(--font-display);font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;background:rgba(239,68,68,.12);color:var(--accent);
+  margin-bottom:16px;
+}
+.workout-title{font-family:var(--font-display);font-size:24px;font-weight:800;margin-bottom:8px;color:var(--text)}
+.workout-desc{font-size:13px;color:var(--muted2);line-height:1.6;margin-bottom:20px}
+
+.workout-meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+.wm-item{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center}
+.wm-val{font-family:var(--font-display);font-size:16px;font-weight:700;color:var(--gold)}
+.wm-lbl{font-size:9px;text-transform:uppercase;color:var(--muted2);letter-spacing:.1em;margin-top:3px}
+
+.ex-list{display:flex;flex-direction:column;gap:10px}
+.ex-item{
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+  padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  transition:all .2s;
+}
+.ex-item:hover{border-color:var(--accent);transform:translateX(3px)}
+.ex-num{
+  width:24px;height:24px;border-radius:50%;background:rgba(239,68,68,.1);color:var(--accent);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
+  font-family:var(--font-display);flex-shrink:0;
+}
+.ex-info{flex-grow:1}
+.ex-name{font-size:14px;font-weight:600;color:var(--text)}
+.ex-detail{font-size:12px;color:var(--muted2);margin-top:2px}
+
+.workout-tips{background:rgba(245,158,11,.05);border:1px solid rgba(245,158,11,.15);border-radius:10px;padding:14px 18px;margin-top:20px}
+.workout-tips p{font-size:12px;line-height:1.5;color:var(--gold)}
+.workout-tips strong{font-family:var(--font-display);letter-spacing:.05em;text-transform:uppercase}
+
+/* ── Toast ── */
+#toast{
+  position:fixed;bottom:28px;right:28px;z-index:999;
+  background:var(--surface);border:1px solid var(--border2);border-radius:12px;
+  padding:14px 20px;min-width:280px;font-size:14px;
+  box-shadow:0 16px 40px rgba(0,0,0,.5);display:none;
+  animation:toastIn .3s ease;align-items:center;gap:12px;
+}
+#toast.show{display:flex}
+#toast.success{border-left:3px solid var(--green)}
+#toast.error{border-left:3px solid var(--accent)}
+@keyframes toastIn{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* View controllers */
+.view-panel{display:none}
+.view-panel.active{display:block}
+
+.fade-up{animation:fadeUp .4s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<!-- ── Navigation ── -->
+<nav>
+  <div class="nav-logo">IRON<span>FORGE</span></div>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html">Home</a>
+    <a class="nav-link active" href="profile.html">Profile</a>
+    <a class="nav-link" href="billing.html">Billing</a>
+    <a class="nav-link" href="classes.html">Classes</a>
+    <a class="nav-link" href="tracker.html">Trainer Hours</a>
+  </div>
+  <a class="nav-back" href="index.html">← Dashboard</a>
+</nav>
+
+<div class="container">
+
+  <!-- ── 1. Authentication View ── -->
+  <div id="view-auth" class="view-panel active fade-up">
+    <div class="page-head" style="text-align:center;margin-bottom:30px">
+      <div class="label">Sprint 1 — Authentication</div>
+      <h1>Member Portal</h1>
+      <p style="margin:10px auto 0">Sign in to your member account or register to set up your customized training path.</p>
+    </div>
+
+    <div class="auth-wrapper">
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Sign In</div>
+        <div class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Register</div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <div id="form-register-fields" style="display:none">
+            <div class="field">
+              <label>Full Name *</label>
+              <input id="auth-name" type="text" placeholder="Alex Johnson" oninput="clearFieldErr(this)">
+              <span class="err-msg">Full name is required (first & last)</span>
+            </div>
+            <div class="field">
+              <label>Phone Number</label>
+              <input id="auth-phone" type="text" placeholder="0300-1234567" oninput="formatPhoneInput(this)">
+              <span class="err-msg">Enter a valid phone number (03XX-XXXXXXX)</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Email Address *</label>
+            <input id="auth-email" type="email" placeholder="alex@example.com" oninput="clearFieldErr(this)">
+            <span class="err-msg">Please enter a valid email address</span>
+          </div>
+
+          <div class="field">
+            <label>Password *</label>
+            <input id="auth-pass" type="password" placeholder="••••••••" oninput="clearFieldErr(this)">
+            <span class="err-msg">Password must be at least 6 characters</span>
+          </div>
+
+          <button class="btn btn-primary btn-full" id="auth-submit-btn" onclick="handleAuthSubmit()" style="margin-top:10px">
+            <span id="auth-btn-text">Sign In</span>
+          </button>
+          
+          <div style="height:1px;background:var(--border);margin:20px 0"></div>
+
+          <button class="btn btn-ghost btn-full" onclick="loginDemoUser()">
+            <span>⚡ Quick Demo Member Sign-In</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 2. Profile Dashboard View ── -->
+  <div id="view-dashboard" class="view-panel fade-up">
+    <div class="page-head">
+      <div class="label">Sprint 1 — Profile &amp; Goals</div>
+      <h1>Member Profile</h1>
+      <p>Configure your athletic metrics and view your tailored daily workout routine.</p>
+    </div>
+
+    <!-- Active Profile Info -->
+    <div class="profile-card">
+      <div class="profile-av" id="prof-avatar-letter">A</div>
+      <div class="profile-details">
+        <h3 id="prof-display-name">Alex Johnson</h3>
+        <p id="prof-display-email">alex@example.com · Member since Sep 2024</p>
+      </div>
+      <div style="margin-left:auto">
+        <button class="btn btn-ghost" onclick="handleLogout()" style="padding:8px 14px;font-size:12px">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <!-- Left Column: Edit Profile -->
+      <div class="card">
+        <div class="card-head">
+          <h2>⚙️ Customize Profile</h2>
+          <span style="font-size:12px;color:var(--muted2)">Adjust your training profile</span>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label>Full Name *</label>
+            <input id="prof-name" type="text" placeholder="Alex Johnson" onblur="validateField(this, 'name')">
+            <span class="err-msg">First and last name are required</span>
+          </div>
+
+          <div class="field">
+            <label>Phone Number</label>
+            <input id="prof-phone" type="text" placeholder="0300-1234567" oninput="formatPhoneInput(this)" onblur="validateField(this, 'phone')">
+            <span class="err-msg">Format must be: 03XX-XXXXXXX</span>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label>Experience Level *</label>
+              <select id="prof-experience" onchange="previewWorkout()">
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Fitness Goal *</label>
+              <select id="prof-goal" onchange="previewWorkout()">
+                <option value="weightloss">Weight Loss</option>
+                <option value="musclebuilding">Muscle Building</option>
+                <option value="endurance">Cardio Endurance</option>
+                <option value="general">General Conditioning</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:20px;display:flex;gap:12px">
+            <button class="btn btn-primary" id="save-profile-btn" onclick="saveProfile()" style="flex:1">
+              <span>Save &amp; Generate Plan</span>
+            </button>
+            <button class="btn btn-ghost" onclick="resetProfileForm()">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Recommended Workout Plan -->
+      <div class="card workout-box">
+        <div class="card-body">
+          <div class="workout-badge" id="workout-plan-badge">Active Plan: Beginner • Fat Loss</div>
+          <h2 class="workout-title" id="workout-plan-title">Cardio &amp; Basic Strength Routine</h2>
+          <p class="workout-desc" id="workout-plan-desc">A low-impact, fat-burning routine designed to build basic strength, stability, and cardiovascular endurance.</p>
+
+          <div class="workout-meta">
+            <div class="wm-item">
+              <div class="wm-val" id="workout-plan-intensity">Low to Moderate</div>
+              <div class="wm-lbl">Intensity</div>
+            </div>
+            <div class="wm-item">
+              <div class="wm-val" id="workout-plan-duration">45 Mins</div>
+              <div class="wm-lbl">Est. Duration</div>
+            </div>
+          </div>
+
+          <h3 style="font-family:var(--font-display);font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted2);margin-bottom:12px">Recommended Exercises</h3>
+          <div class="ex-list" id="workout-plan-exercises">
+            <!-- Exercises rendered dynamically -->
+          </div>
+
+          <div class="workout-tips">
+            <p><strong>💡 Pro Coach Tip:</strong> <span id="workout-plan-tips">Focus on steady pacing and building core activation.</span></p>
+          </div>
+        </div>
+      </div>
+    </div><!-- /two-col -->
+  </div><!-- /dashboard-view -->
+
+</div><!-- /container -->
+
+<script>
+let authMode = "login";
+
+function switchAuthTab(mode) {
+  authMode = mode;
+  document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+  document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+  document.getElementById('form-register-fields').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('auth-btn-text').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+  
+  // Clear inputs
+  document.getElementById('auth-email').value = "";
+  document.getElementById('auth-pass').value = "";
+  document.getElementById('auth-name').value = "";
+  document.getElementById('auth-phone').value = "";
+  document.querySelectorAll('.field').forEach(f => f.classList.remove('has-error'));
+}
+
+function clearFieldErr(el) {
+  el.closest('.field').classList.remove('has-error');
+}
+
+function formatPhoneInput(el) {
+  let v = el.value.replace(/\D/g, '').substring(0, 11);
+  if (v.length > 4) v = v.substring(0, 4) + '-' + v.substring(4);
+  el.value = v;
+  el.closest('.field').classList.remove('has-error');
+}
+
+function validateField(el, type) {
+  const parent = el.closest('.field');
+  let ok = true;
+  const v = el.value.trim();
+  if (type === 'name') ok = v.split(' ').filter(Boolean).length >= 2;
+  if (type === 'email') ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  if (type === 'pass') ok = v.length >= 6;
+  if (type === 'phone') ok = !v || /^03\d{2}-\d{7}$/.test(v);
+  
+  parent.classList.toggle('has-error', !ok);
+  return ok;
+}
+
+function handleAuthSubmit() {
+  const emailEl = document.getElementById('auth-email');
+  const passEl = document.getElementById('auth-pass');
+  
+  let valid = true;
+  if (!validateField(emailEl, 'email')) valid = false;
+  if (!validateField(passEl, 'pass')) valid = false;
+  
+  if (authMode === 'register') {
+    const nameEl = document.getElementById('auth-name');
+    const phoneEl = document.getElementById('auth-phone');
+    if (!validateField(nameEl, 'name')) valid = false;
+    if (!validateField(phoneEl, 'phone')) valid = false;
+  }
+  
+  if (!valid) {
+    return toast('Please resolve errors in the form', 'error');
+  }
+
+  const btn = document.getElementById('auth-submit-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Authenticating…';
+
+  setTimeout(() => {
+    if (authMode === 'register') {
+      currentMember.name = document.getElementById('auth-name').value;
+      currentMember.email = document.getElementById('auth-email').value;
+      currentMember.phone = document.getElementById('auth-phone').value || "0300-0000000";
+      currentMember.experience = "beginner";
+      currentMember.goal = "weightloss";
+      currentMember.joinDate = new Date().toISOString().split('T')[0];
+      toast('Account successfully created! Welcome to IRONFORGE!', 'success');
+    } else {
+      // Login check
+      const inputEmail = document.getElementById('auth-email').value.toLowerCase();
+      if (inputEmail === 'alex@example.com' || inputEmail === 'alex') {
+        // Quick demo user load
+        currentMember = {
+          name: "Alex Johnson",
+          email: "alex@example.com",
+          phone: "0300-1234567",
+          experience: "beginner",
+          goal: "weightloss",
+          joinDate: "2024-09-15"
+        };
+      } else {
+        // Mock custom log in
+        currentMember.name = "Guest User";
+        currentMember.email = document.getElementById('auth-email').value;
+        currentMember.phone = "0300-9999999";
+        currentMember.experience = "intermediate";
+        currentMember.goal = "general";
+        currentMember.joinDate = new Date().toISOString().split('T')[0];
+      }
+      toast('Signed in successfully!', 'success');
+    }
+    
+    btn.disabled = false;
+    btn.innerHTML = authMode === 'login' ? 'Sign In' : 'Create Account';
+    loadDashboard();
+  }, 1200);
+}
+
+function loginDemoUser() {
+  currentMember = {
+    name: "Alex Johnson",
+    email: "alex@example.com",
+    phone: "0300-1234567",
+    experience: "beginner",
+    goal: "weightloss",
+    joinDate: "2024-09-15"
+  };
+  toast('Demo member signed in successfully! 🎉', 'success');
+  loadDashboard();
+}
+
+function loadDashboard() {
+  // Update view classes
+  document.getElementById('view-auth').classList.remove('active');
+  document.getElementById('view-dashboard').classList.add('active');
+  
+  // Fill profile values
+  document.getElementById('prof-avatar-letter').textContent = currentMember.name[0].toUpperCase();
+  document.getElementById('prof-display-name').textContent = currentMember.name;
+  document.getElementById('prof-display-email').textContent = `${currentMember.email} · Member since ${fmtDate(currentMember.joinDate)}`;
+  
+  document.getElementById('prof-name').value = currentMember.name;
+  document.getElementById('prof-phone').value = currentMember.phone;
+  document.getElementById('prof-experience').value = currentMember.experience;
+  document.getElementById('prof-goal').value = currentMember.goal;
+  
+  // Clear edit form classes
+  document.querySelectorAll('.field').forEach(f => f.classList.remove('has-error'));
+  
+  renderWorkoutPlan();
+}
+
+function resetProfileForm() {
+  document.getElementById('prof-name').value = currentMember.name;
+  document.getElementById('prof-phone').value = currentMember.phone;
+  document.getElementById('prof-experience').value = currentMember.experience;
+  document.getElementById('prof-goal').value = currentMember.goal;
+  document.querySelectorAll('.field').forEach(f => f.classList.remove('has-error'));
+  renderWorkoutPlan();
+  toast('Profile form reset to active metrics.', 'success');
+}
+
+function previewWorkout() {
+  // Read selects immediately
+  const exp = document.getElementById('prof-experience').value;
+  const goal = document.getElementById('prof-goal').value;
+  renderPlanData(exp, goal);
+}
+
+function renderWorkoutPlan() {
+  renderPlanData(currentMember.experience, currentMember.goal);
+}
+
+function renderPlanData(exp, goal) {
+  const planKey = `${exp}_${goal}`;
+  const plan = WORKOUT_PLANS[planKey] || WORKOUT_PLANS["default"];
+  
+  document.getElementById('workout-plan-badge').textContent = plan.badge;
+  document.getElementById('workout-plan-title').textContent = plan.title;
+  document.getElementById('workout-plan-desc').textContent = plan.desc;
+  document.getElementById('workout-plan-intensity').textContent = plan.intensity;
+  document.getElementById('workout-plan-duration').textContent = plan.duration;
+  document.getElementById('workout-plan-tips').textContent = plan.tips;
+  
+  const exercisesGrid = document.getElementById('workout-plan-exercises');
+  exercisesGrid.innerHTML = plan.exercises.map((ex, idx) => `
+    <div class="ex-item">
+      <div class="ex-num">${idx + 1}</div>
+      <div class="ex-info">
+        <div class="ex-name">${ex.name}</div>
+        <div class="ex-detail">${ex.detail}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function saveProfile() {
+  const nameEl = document.getElementById('prof-name');
+  const phoneEl = document.getElementById('prof-phone');
+  
+  let valid = true;
+  if (!validateField(nameEl, 'name')) valid = false;
+  if (!validateField(phoneEl, 'phone')) valid = false;
+  
+  if (!valid) return toast('Correct the fields before saving', 'error');
+  
+  const exp = document.getElementById('prof-experience').value;
+  const goal = document.getElementById('prof-goal').value;
+  
+  const btn = document.getElementById('save-profile-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Saving Metrics…';
+  
+  setTimeout(() => {
+    currentMember.name = nameEl.value;
+    currentMember.phone = phoneEl.value;
+    currentMember.experience = exp;
+    currentMember.goal = goal;
+    
+    // Update card details
+    document.getElementById('prof-avatar-letter').textContent = currentMember.name[0].toUpperCase();
+    document.getElementById('prof-display-name').textContent = currentMember.name;
+    
+    renderWorkoutPlan();
+    
+    btn.disabled = false;
+    btn.innerHTML = '<span>Save &amp; Generate Plan</span>';
+    toast('Profile and training goal successfully updated! 🏃‍♂️', 'success');
+  }, 1000);
+}
+
+function handleLogout() {
+  // Clear auth inputs
+  switchAuthTab('login');
+  
+  document.getElementById('view-dashboard').classList.remove('active');
+  document.getElementById('view-auth').classList.add('active');
+  
+  toast('Signed out successfully.', 'success');
+}
+
+// ── Toast & Helpers ──────────────────────────────────────────────────────────
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.className = 'show ' + type;
+  el.innerHTML = `<span>${type==='success'?'✓':'⚠'}</span> ${msg}`;
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.classList.remove('show'),3500);
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  try {
+    return new Date(d).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  } catch {
+    return d;
+  }
+}
+</script>
+</body>
+</html>

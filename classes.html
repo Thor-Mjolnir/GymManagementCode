@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Class Scheduling — IRONFORGE</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b10;--surface:#0f1318;--surface2:#161c24;--border:#1b2232;--border2:#222d40;
+  --text:#edf0f7;--muted:#3d4a5c;--muted2:#64748b;
+  --accent:#3b82f6;--accent2:#60a5fa;--green:#10b981;--red:#ef4444;--gold:#f59e0b;--orange:#f97316;
+  --font-display:'Syne',sans-serif;--font-body:'Instrument Sans',sans-serif;
+}
+body{font-family:var(--font-body);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 70% 10%,rgba(59,130,246,.05) 0%,transparent 60%),radial-gradient(ellipse at 20% 90%,rgba(16,185,129,.04) 0%,transparent 50%);pointer-events:none;z-index:0}
+nav{position:sticky;top:0;z-index:100;background:rgba(8,11,16,.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 40px;height:64px}
+.nav-logo{font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--accent);letter-spacing:.06em}
+.nav-logo span{color:var(--text);font-weight:400}
+.nav-links{display:flex;gap:6px}
+.nav-link{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted2);text-decoration:none;transition:all .2s;cursor:pointer}
+.nav-link:hover{background:var(--surface2);color:var(--text)}
+.nav-link.active{background:var(--surface2);color:var(--text)}
+.nav-back{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted2);text-decoration:none;transition:color .2s}
+.nav-back:hover{color:var(--text)}
+.container{max-width:1200px;margin:0 auto;padding:40px 24px;position:relative;z-index:1}
+.page-head{margin-bottom:36px}
+.page-head .label{font-size:11px;font-family:var(--font-display);letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin-bottom:10px;font-weight:600}
+.page-head h1{font-family:var(--font-display);font-size:clamp(36px,5vw,56px);font-weight:800;line-height:1}
+.page-head p{color:var(--muted2);font-size:15px;margin-top:10px}
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px}
+@media(max-width:600px){.stats-bar{grid-template-columns:1fr 1fr}}
+.stat-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;position:relative;overflow:hidden}
+.stat-box::after{content:attr(data-icon);position:absolute;right:12px;top:12px;font-size:22px;opacity:.25}
+.stat-box .sv{font-family:var(--font-display);font-size:36px;font-weight:800;line-height:1;color:var(--accent2)}
+.stat-box .sl{font-size:11px;color:var(--muted2);text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-display);margin-top:6px}
+.two-col{display:grid;grid-template-columns:1fr 360px;gap:24px;align-items:start}
+@media(max-width:900px){.two-col{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:24px}
+.card-head{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-head h2{font-family:var(--font-display);font-size:18px;font-weight:700}
+.card-body{padding:24px}
+.view-tabs{display:flex;background:var(--surface2);border-radius:10px;padding:4px;margin-bottom:24px;border:1px solid var(--border);gap:4px}
+.view-tab{flex:1;text-align:center;padding:9px 0;font-size:12px;font-family:var(--font-display);font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted2);cursor:pointer;border-radius:7px;transition:all .2s}
+.view-tab.active{background:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(59,130,246,.3)}
+.classes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.class-card{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;padding:20px;transition:all .25s;position:relative;overflow:hidden}
+.class-card:hover{border-color:var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.3);transform:translateY(-2px)}
+.class-card.enrolled{border-color:var(--green)}
+.class-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent);opacity:0;transition:opacity .2s}
+.class-card.enrolled::before{background:var(--green);opacity:1}
+.class-type-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-family:var(--font-display);font-weight:700;letter-spacing:.07em;text-transform:uppercase;margin-bottom:12px}
+.ct-strength{background:rgba(239,68,68,.1);color:var(--red)}
+.ct-yoga{background:rgba(168,85,247,.1);color:#a855f7}
+.ct-hiit{background:rgba(249,115,22,.1);color:var(--orange)}
+.ct-cardio{background:rgba(16,185,129,.1);color:var(--green)}
+.ct-boxing{background:rgba(245,158,11,.1);color:var(--gold)}
+.ct-spin{background:rgba(59,130,246,.1);color:var(--accent2)}
+.ct-default{background:rgba(100,116,139,.1);color:var(--muted2)}
+.class-name{font-family:var(--font-display);font-size:18px;font-weight:700;margin-bottom:6px}
+.class-meta{font-size:12px;color:var(--muted2);display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.class-meta span{display:flex;align-items:center;gap:6px}
+.cap-bar-wrap{margin-bottom:14px}
+.cap-bar-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted2);margin-bottom:5px;font-family:var(--font-display)}
+.cap-bar{height:5px;background:var(--border2);border-radius:3px;overflow:hidden}
+.cap-bar-fill{height:100%;border-radius:3px;transition:width .6s ease}
+.cap-full .cap-bar-fill{background:var(--red)}
+.cap-almost .cap-bar-fill{background:var(--gold)}
+.cap-ok .cap-bar-fill{background:var(--green)}
+.enroll-btn{width:100%;padding:10px;border-radius:9px;border:none;cursor:pointer;font-family:var(--font-display);font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;transition:all .2s}
+.enroll-btn.join{background:var(--accent);color:#fff}
+.enroll-btn.join:hover:not(:disabled){background:#2563eb;box-shadow:0 6px 20px rgba(59,130,246,.35)}
+.enroll-btn.leave{background:transparent;color:var(--green);border:1px solid rgba(16,185,129,.3)}
+.enroll-btn.leave:hover{background:rgba(16,185,129,.08)}
+.enroll-btn.full{background:transparent;color:var(--muted);border:1px solid var(--border2);cursor:not-allowed;opacity:.6}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted2);font-family:var(--font-display)}
+.field input,.field select{background:var(--surface2);border:1px solid var(--border2);color:var(--text);padding:11px 14px;border-radius:9px;font-family:var(--font-body);font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s}
+.field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.field input.err{border-color:var(--red)!important}
+.field .err-msg{font-size:11px;color:var(--red);display:none}
+.field.show-err .err-msg{display:block}
+.field select option{background:var(--surface2)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:500px){.form-row{grid-template-columns:1fr}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 22px;border-radius:9px;border:none;cursor:pointer;font-family:var(--font-display);font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;transition:all .2s}
+.btn-blue{background:var(--accent);color:#fff}
+.btn-blue:hover:not(:disabled){background:#2563eb;box-shadow:0 8px 24px rgba(59,130,246,.35)}
+.btn-danger{background:transparent;color:var(--red);border:1px solid rgba(239,68,68,.3);padding:5px 12px;font-size:11px;border-radius:6px}
+.btn-danger:hover{background:rgba(239,68,68,.1)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-full{width:100%}
+.spinner{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{padding:48px;text-align:center;color:var(--muted2);font-size:14px}
+.empty .icon{font-size:40px;margin-bottom:12px}
+#toast{position:fixed;bottom:28px;right:28px;z-index:999;background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:14px 20px;min-width:280px;font-size:14px;box-shadow:0 16px 40px rgba(0,0,0,.5);display:none;animation:toastIn .3s ease}
+#toast.show{display:flex;align-items:center;gap:10px}
+#toast.success{border-left:3px solid var(--green)}
+#toast.error{border-left:3px solid var(--red)}
+@keyframes toastIn{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
+.fade-in{animation:fi .4s ease both}
+@keyframes fi{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.enrolled-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;background:rgba(16,185,129,.1);color:var(--green);margin-bottom:8px}
+@media(max-width:768px){nav{padding:0 16px}.container{padding:24px 16px}}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<nav>
+  <div class="nav-logo">IRON<span>FORGE</span></div>
+  <div class="nav-links">
+    <a class="nav-link" href="index.html">Home</a>
+    <a class="nav-link" href="profile.html">Profile</a>
+    <a class="nav-link" href="billing.html">Billing</a>
+    <a class="nav-link active">Classes</a>
+    <a class="nav-link" href="tracker.html">Trainer Hours</a>
+  </div>
+  <a class="nav-back" href="index.html">← Dashboard</a>
+</nav>
+
+<div class="container">
+  <div class="page-head fade-in">
+    <div class="label">Sprint 3 — Class Scheduling</div>
+    <h1>Class &amp;<br>Activity Schedule</h1>
+    <p>Browse and enroll in classes, or add new sessions to the gym schedule.</p>
+  </div>
+
+  <div class="stats-bar fade-in" id="stats-bar">
+    <div class="stat-box" data-icon="📅"><div class="sv" id="st-total">0</div><div class="sl">Total Classes</div></div>
+    <div class="stat-box" data-icon="✅"><div class="sv" id="st-enrolled">0</div><div class="sl">My Enrollments</div></div>
+    <div class="stat-box" data-icon="🪑"><div class="sv" id="st-spots">0</div><div class="sl">Available Spots</div></div>
+    <div class="stat-box" data-icon="⚡"><div class="sv" id="st-full">0</div><div class="sl">Full Classes</div></div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="view-tabs">
+        <div class="view-tab active" id="tab-all" onclick="switchView('all')">All Classes</div>
+        <div class="view-tab" id="tab-mine" onclick="switchView('mine')">My Enrollments</div>
+      </div>
+      <div class="classes-grid" id="classes-grid">
+        <div class="empty"><div class="icon">⏳</div><p>Loading classes…</p></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card fade-in">
+        <div class="card-head"><h2>➕ Add Class</h2></div>
+        <div class="card-body">
+          <div class="field">
+            <label>Class Name *</label>
+            <input id="cls-name" placeholder="e.g. Morning Strength" oninput="clearErr(this)" onblur="vf(this,'req')">
+            <span class="err-msg">Class name is required</span>
+          </div>
+          <div class="field">
+            <label>Trainer *</label>
+            <input id="cls-trainer" placeholder="e.g. Marcus Riley" oninput="clearErr(this)" onblur="vf(this,'req')">
+            <span class="err-msg">Trainer name is required</span>
+          </div>
+          <div class="field">
+            <label>Class Type *</label>
+            <select id="cls-type">
+              <option value="">— Select —</option>
+              <option value="Strength">Strength</option>
+              <option value="Yoga">Yoga</option>
+              <option value="HIIT">HIIT</option>
+              <option value="Cardio">Cardio</option>
+              <option value="Boxing">Boxing</option>
+              <option value="Spin">Spin</option>
+            </select>
+            <span class="err-msg">Please select a type</span>
+          </div>
+          <div class="form-row">
+            <div class="field">
+              <label>Date *</label>
+              <input id="cls-date" type="date" oninput="clearErr(this)">
+              <span class="err-msg">Date required</span>
+            </div>
+            <div class="field">
+              <label>Time *</label>
+              <input id="cls-time" type="time" oninput="clearErr(this)">
+              <span class="err-msg">Time required</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Capacity *</label>
+            <input id="cls-cap" type="number" min="1" max="100" placeholder="15" oninput="clearErr(this)" onblur="vf(this,'num')">
+            <span class="err-msg">Enter capacity between 1–100</span>
+          </div>
+          <button class="btn btn-blue btn-full" id="add-cls-btn" onclick="addClass()">Add Class to Schedule</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let classes = [
+  {id:"c1",name:"Morning Strength",trainer:"Marcus Riley",type:"Strength",date:"2025-05-20",time:"07:00",capacity:15,enrolled:8},
+  {id:"c2",name:"Evening Yoga Flow",trainer:"Sara Khan",type:"Yoga",date:"2025-05-20",time:"18:00",capacity:12,enrolled:10},
+  {id:"c3",name:"HIIT Blast",trainer:"James Okafor",type:"HIIT",date:"2025-05-21",time:"09:00",capacity:10,enrolled:10},
+  {id:"c4",name:"Cardio Burn",trainer:"James Okafor",type:"Cardio",date:"2025-05-21",time:"11:00",capacity:20,enrolled:6},
+  {id:"c5",name:"Boxing Basics",trainer:"Marcus Riley",type:"Boxing",date:"2025-05-22",time:"16:00",capacity:8,enrolled:3},
+  {id:"c6",name:"Spin Cycle",trainer:"Sara Khan",type:"Spin",date:"2025-05-22",time:"07:30",capacity:18,enrolled:15},
+];
+let myEnrollments = ["c4"];
+let currentView = "all";
+
+function init(){
+  const today = new Date().toISOString().split("T")[0];
+  document.getElementById("cls-date").value = today;
+  renderAll();
+}
+
+function renderAll(){
+  renderStats();
+  renderClasses();
+}
+
+function renderStats(){
+  const totalSpots = classes.reduce((s,c)=>s+(c.capacity-c.enrolled),0);
+  const fullCount = classes.filter(c=>c.enrolled>=c.capacity).length;
+  document.getElementById("st-total").textContent = classes.length;
+  document.getElementById("st-enrolled").textContent = myEnrollments.length;
+  document.getElementById("st-spots").textContent = totalSpots;
+  document.getElementById("st-full").textContent = fullCount;
+}
+
+function renderClasses(){
+  const grid = document.getElementById("classes-grid");
+  const list = currentView==="mine" ? classes.filter(c=>myEnrollments.includes(c.id)) : classes;
+  if(!list.length){
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="icon">${currentView==="mine"?"🎯":"📭"}</div><p>${currentView==="mine"?"You haven't enrolled in any classes yet.":"No classes available."}</p></div>`;
+    return;
+  }
+  grid.innerHTML = list.map(c=>{
+    const isFull = c.enrolled>=c.capacity;
+    const isEnrolled = myEnrollments.includes(c.id);
+    const pct = Math.round(c.enrolled/c.capacity*100);
+    const capClass = isFull?"cap-full":pct>=80?"cap-almost":"cap-ok";
+    const typeClass = {Strength:"ct-strength",Yoga:"ct-yoga",HIIT:"ct-hiit",Cardio:"ct-cardio",Boxing:"ct-boxing",Spin:"ct-spin"}[c.type]||"ct-default";
+    const d = new Date(c.date).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+    let btnHtml = isFull && !isEnrolled
+      ? `<button class="enroll-btn full">Class Full</button>`
+      : isEnrolled
+        ? `<button class="enroll-btn leave" onclick="unenroll('${c.id}')">✓ Unenroll</button>`
+        : `<button class="enroll-btn join" onclick="enroll('${c.id}')">Enroll Now</button>`;
+    return `<div class="class-card${isEnrolled?" enrolled":""}">
+      ${isEnrolled?'<div class="enrolled-pill">✓ Enrolled</div>':""}
+      <div class="class-type-badge ${typeClass}">${c.type}</div>
+      <div class="class-name">${c.name}</div>
+      <div class="class-meta">
+        <span>🧑‍🏫 ${c.trainer}</span>
+        <span>📅 ${d} &nbsp;⏰ ${fmt12(c.time)}</span>
+      </div>
+      <div class="cap-bar-wrap ${capClass}">
+        <div class="cap-bar-label">
+          <span>Capacity</span>
+          <span>${c.enrolled}/${c.capacity} spots</span>
+        </div>
+        <div class="cap-bar"><div class="cap-bar-fill" style="width:${pct}%"></div></div>
+      </div>
+      ${btnHtml}
+    </div>`;
+  }).join("");
+}
+
+function switchView(v){
+  currentView = v;
+  document.getElementById("tab-all").classList.toggle("active",v==="all");
+  document.getElementById("tab-mine").classList.toggle("active",v==="mine");
+  renderClasses();
+}
+
+function enroll(id){
+  const c = classes.find(x=>x.id===id);
+  if(!c||c.enrolled>=c.capacity) return;
+  c.enrolled++;
+  myEnrollments.push(id);
+  renderAll();
+  toast(`Enrolled in ${c.name}! 🎉`,"success");
+}
+
+function unenroll(id){
+  const c = classes.find(x=>x.id===id);
+  if(!c) return;
+  c.enrolled = Math.max(0,c.enrolled-1);
+  myEnrollments = myEnrollments.filter(x=>x!==id);
+  renderAll();
+  toast(`Unenrolled from ${c.name}`,"success");
+}
+
+function addClass(){
+  const name=g("cls-name"),trainer=g("cls-trainer"),type=g("cls-type"),
+        date=g("cls-date"),time=g("cls-time"),cap=g("cls-cap");
+  let ok=true;
+  if(!vf(document.getElementById("cls-name"),"req")) ok=false;
+  if(!vf(document.getElementById("cls-trainer"),"req")) ok=false;
+  if(!vf(document.getElementById("cls-type"),"sel")) ok=false;
+  if(!date){document.getElementById("cls-date").classList.add("err");ok=false;}
+  if(!time){document.getElementById("cls-time").classList.add("err");ok=false;}
+  if(!vf(document.getElementById("cls-cap"),"num")) ok=false;
+  if(!ok) return toast("Please fix the highlighted fields","error");
+
+  const btn=document.getElementById("add-cls-btn");
+  btn.disabled=true; btn.innerHTML='<div class="spinner"></div> Adding…';
+  setTimeout(()=>{
+    classes.unshift({id:"c-"+Date.now(),name,trainer,type,date,time,capacity:parseInt(cap),enrolled:0});
+    renderAll();
+    ["cls-name","cls-trainer","cls-cap"].forEach(id=>document.getElementById(id).value="");
+    document.getElementById("cls-type").value="";
+    btn.disabled=false; btn.innerHTML="Add Class to Schedule";
+    toast(`${name} added to schedule!`,"success");
+  },900);
+}
+
+function vf(el,type){
+  const p=el.closest(".field"),v=el.value.trim();
+  let ok=true;
+  if(type==="req") ok=v.length>0;
+  if(type==="sel") ok=v.length>0;
+  if(type==="num") ok=parseFloat(v)>=1&&parseFloat(v)<=100;
+  p.classList.toggle("show-err",!ok);
+  return ok;
+}
+function clearErr(el){
+  el.closest(".field").classList.remove("show-err");
+  el.classList.remove("err");
+}
+function g(id){return document.getElementById(id)?.value?.trim()||"";}
+function fmt12(t){
+  if(!t)return"—";
+  const[h,m]=t.split(":");const hr=parseInt(h);
+  return `${hr%12||12}:${m} ${hr<12?"AM":"PM"}`;
+}
+function toast(msg,type="success"){
+  const el=document.getElementById("toast");
+  el.className="show "+type;
+  el.innerHTML=`<span>${type==="success"?"✓":"⚠"}</span> ${msg}`;
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>el.classList.remove("show"),3500);
+}
+document.addEventListener("DOMContentLoaded",init);
+</script>
+</body>
+</html>
